@@ -7,9 +7,9 @@ No accounts, no ads, no data sent to third parties.
 Built on LiveKit, runs on a $5 VPS.
 
 <p align="center">
-  <img src="docs/screenshot-1.jpg" width="32%" />
-  <img src="docs/screenshot-2.jpg" width="32%" />
-  <img src="docs/screenshot-3.jpg" width="32%" />
+  <img src="docs/photo_2026-06-01_17-50-05.jpg" width="32%" />
+  <img src="docs/photo_2026-06-01_17-50-03.jpg" width="32%" />
+  <img src="docs/photo_2026-06-01_17-50-02.jpg" width="32%" />
 </p>
 
 ## ✨ Features
