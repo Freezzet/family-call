@@ -29,7 +29,7 @@ Built on LiveKit, runs on a $5 VPS.
 ### 1. Clone & configure
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/family-call.git
+git clone https://github.com/Freezzet/family-call.git
 cd family-call
 cp .env.example .env
 ```
