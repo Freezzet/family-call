@@ -6,7 +6,11 @@ A simple PWA for private family video/audio calls.
 No accounts, no ads, no data sent to third parties.
 Built on LiveKit, runs on a $5 VPS.
 
-![screenshot](docs/screenshot.png)
+<p align="center">
+  <img src="docs/screenshot-1.jpg" width="32%" />
+  <img src="docs/screenshot-2.jpg" width="32%" />
+  <img src="docs/screenshot-3.jpg" width="32%" />
+</p>
 
 ## ✨ Features
 
