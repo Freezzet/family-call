@@ -1,0 +1,16 @@
+{
+  email {$VAPID_EMAIL}
+}
+
+{$APP_DOMAIN} {
+  root * /srv/static
+  file_server
+}
+
+{$API_DOMAIN} {
+  reverse_proxy localhost:5050
+}
+
+{$LIVEKIT_DOMAIN} {
+  reverse_proxy localhost:7880
+}

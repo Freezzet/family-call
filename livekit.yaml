@@ -1,0 +1,20 @@
+port: 7880
+bind_addresses:
+    - ""
+rtc:
+    node_ip: 162.248.227.116
+    tcp_port: 7881
+    port_range_start: 50000
+    port_range_end: 60000
+    use_external_ip: true
+    enable_loopback_candidate: true
+redis:
+    address: localhost:6379
+turn:
+    enabled: true
+    domain: turn.techdao.co.uk
+    tls_port: 5349
+    udp_port: 3478
+    external_tls: false
+keys:
+    APIkey1c51b519419b86a8: FpOa7Sd3bUj8wGhqTEgsEHVcIlcEyuAGYpxflMjV

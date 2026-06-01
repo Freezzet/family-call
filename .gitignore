@@ -1,0 +1,19 @@
+# Environment — contains secrets
+.env
+
+# Data files — user-specific
+data/tokens.json
+data/pushSubscriptions.json
+
+# Firebase — sensitive
+auth-api/serviceAccountKey.json
+
+# Node modules
+auth-api/node_modules/
+
+# Docker
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

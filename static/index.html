@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="theme-color" content="#0e0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Звонок">
+<link rel="apple-touch-icon" id="apple-icon" href="">
+<link rel="manifest" id="manifest-link" href="">
+<title>Семейный звонок</title>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.5.5/dist/livekit-client.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&display=swap');
+  :root {
+    --bg: #08090f;
+    --surface: #0f1017;
+    --surface2: #171921;
+    --surface3: #1f2130;
+    --accent: #5468ff;
+    --green: #22c55e;
+    --green-glow: rgba(34,197,94,0.45);
+    --red: #ef4444;
+    --red-glow: rgba(239,68,68,0.45);
+    --text: #edf0f8;
+    --text2: #717899;
+    --text3: #424660;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --glass: rgba(255,255,255,0.06);
+    --radius: 22px;
+    --radius-sm: 14px;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100dvh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  /* ── SELECT ── */
+  #screen-select { width:100%; max-width:360px; display:flex; flex-direction:column; align-items:center; gap:32px; }
+  .logo-area { display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .logo-icon { width:76px; height:76px; border-radius:24px; overflow:hidden; box-shadow:0 8px 32px rgba(84,104,255,0.35); }
+  .logo-icon img { width:100%; height:100%; }
+  .logo-area h1 { font-size:22px; font-weight:700; letter-spacing:-0.5px; background:linear-gradient(135deg,#edf0f8 0%,#8494c8 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .logo-area p { font-size:14px; color:var(--text2); }
+  .who-label { font-size:11px; color:var(--text3); font-weight:600; letter-spacing:1.5px; text-transform:uppercase; align-self:flex-start; }
+  .user-list { width:100%; display:flex; flex-direction:column; gap:8px; }
+  .user-btn { width:100%; display:flex; align-items:center; gap:14px; padding:15px 18px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); color:var(--text); font-family:'Sora',sans-serif; font-size:16px; font-weight:500; cursor:pointer; transition:all 0.2s; -webkit-tap-highlight-color:transparent; text-align:left; }
+  .user-btn:hover { background:var(--surface2); border-color:var(--border2); transform:translateY(-1px); box-shadow:0 6px 20px rgba(0,0,0,0.3); }
+  .user-btn:active { transform:scale(0.97); }
+  .avatar { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:600; flex-shrink:0; }
+
+  /* ── HOME ── */
+  #screen-home { width:100%; max-width:380px; display:none; flex-direction:column; gap:28px; }
+  .top-bar { display:flex; align-items:center; justify-content:space-between; }
+  .my-identity { display:flex; align-items:center; gap:12px; }
+  .my-identity span { font-size:17px; font-weight:600; }
+  .switch-btn { background:var(--surface2); border:1px solid var(--border); color:var(--text2); font-family:'Sora',sans-serif; font-size:12px; font-weight:500; padding:7px 14px; border-radius:20px; cursor:pointer; transition:all 0.15s; }
+  .switch-btn:hover { border-color:var(--border2); color:var(--text); }
+  .contacts-label { font-size:11px; color:var(--text3); font-weight:600; letter-spacing:1.5px; text-transform:uppercase; }
+  .contact-list { display:flex; flex-direction:column; gap:8px; }
+  .contact-card { display:flex; align-items:center; gap:14px; padding:14px 16px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); transition:border-color 0.15s,background 0.15s; }
+  .contact-card:hover { background:var(--surface2); border-color:var(--border2); }
+  .contact-info { flex:1; }
+  .contact-name { font-size:16px; font-weight:500; }
+  .contact-sub { font-size:12px; color:var(--text2); margin-top:2px; }
+  .call-btns { display:flex; gap:8px; }
+  .call-btn { width:42px; height:42px; border-radius:50%; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.15s; -webkit-tap-highlight-color:transparent; }
+  .call-btn svg { width:17px; height:17px; }
+  .call-btn:active { transform:scale(0.88); }
+  .btn-audio { background:rgba(84,104,255,0.18); color:#7b8fff; }
+  .btn-audio:hover { background:rgba(84,104,255,0.32); }
+  .btn-video { background:rgba(34,197,94,0.15); color:#4ade80; }
+  .btn-video:hover { background:rgba(34,197,94,0.28); }
+  .avatar-wrap { position:relative; flex-shrink:0; }
+  .online-dot { position:absolute; bottom:1px; right:1px; width:11px; height:11px; border-radius:50%; background:var(--text3); border:2px solid var(--surface); transition:background 0.3s, box-shadow 0.3s; }
+  .online-dot.online { background:var(--green); box-shadow:0 0 6px var(--green-glow); }
+  .online-dot.busy { background:#f97316; box-shadow:0 0 6px rgba(249,115,22,0.5); }
+  .missed-label { font-size:11px; color:var(--red); font-weight:600; letter-spacing:1.5px; text-transform:uppercase; }
+  .missed-card { display:flex; align-items:center; gap:14px; padding:12px 16px; background:rgba(239,68,68,0.07); border:1px solid rgba(239,68,68,0.18); border-radius:var(--radius-sm); }
+  .missed-info { flex:1; }
+  .missed-name { font-size:15px; font-weight:500; }
+  .missed-time { font-size:12px; color:var(--text2); margin-top:2px; }
+  .missed-icon { color:var(--red); flex-shrink:0; }
+  .recall-btn { background:rgba(84,104,255,0.18); color:#7b8fff; border:none; border-radius:20px; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer; font-family:'Sora',sans-serif; white-space:nowrap; flex-shrink:0; transition:background 0.15s; -webkit-tap-highlight-color:transparent; }
+  .recall-btn:hover { background:rgba(84,104,255,0.32); }
+  .recall-btn:active { transform:scale(0.93); }
+
+  /* ── ACTIVE CALL (audio default) ── */
+  #screen-call { width:100%; max-width:420px; display:none; flex-direction:column; align-items:center; gap:28px; }
+  .call-header { text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .call-avatar { width:92px; height:92px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:38px; font-weight:600; box-shadow:0 0 0 3px rgba(255,255,255,0.08); }
+  .call-name { font-size:26px; font-weight:700; letter-spacing:-0.5px; }
+  .call-status { font-size:13px; color:var(--text2); display:flex; align-items:center; gap:7px; }
+  .status-dot { width:6px; height:6px; border-radius:50%; background:var(--green); animation:pulse-dot 1.8s infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.35;transform:scale(0.75)} }
+  .call-timer { font-size:13px; color:var(--text2); font-weight:500; letter-spacing:0.3px; }
+  .conn-badge {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    opacity: 0.7;
+  }
+  .conn-badge.show { display: flex; }
+  .conn-badge-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .conn-badge.p2p .conn-badge-dot { background: #22c55e; }
+  .conn-badge.p2p .conn-badge-text { color: #22c55e; }
+  .conn-badge.turn .conn-badge-dot { background: #f97316; }
+  .conn-badge.turn .conn-badge-text { color: #f97316; }
+  .video-area { width:100%; border-radius:var(--radius); overflow:hidden; background:var(--surface2); display:none; position:relative; }
+  .video-area.active { display:block; }
+  #remote-video { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#000; }
+  #local-video { position:absolute; bottom:12px; right:12px; width:88px; height:124px; border-radius:12px; object-fit:cover; border:2px solid rgba(255,255,255,0.15); background:#111; box-shadow:0 4px 16px rgba(0,0,0,0.6); }
+  .no-video-placeholder { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--text2); font-size:14px; pointer-events:none; }
+
+  /* Call controls — frosted glass bar */
+  .call-controls { display:flex; gap:12px; align-items:center; justify-content:center; padding:14px 22px; background:rgba(255,255,255,0.07); backdrop-filter:blur(28px); -webkit-backdrop-filter:blur(28px); border:1px solid var(--border); border-radius:100px; }
+  .ctrl-btn { width:54px; height:54px; border-radius:50%; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.18s ease; -webkit-tap-highlight-color:transparent; color:var(--text); background:var(--surface3); }
+  .ctrl-btn svg { width:20px; height:20px; }
+  .ctrl-btn:hover { background:rgba(255,255,255,0.12); }
+  .ctrl-btn:active { transform:scale(0.86); }
+  .ctrl-mute.on { background:rgba(239,68,68,0.2); color:var(--red); }
+  .ctrl-cam.on { background:rgba(239,68,68,0.2); color:var(--red); }
+  .ctrl-screen { background: var(--surface3); color: var(--text); }
+  .ctrl-screen.on { background: rgba(84,104,255,0.2); color: var(--accent); }
+  .ctrl-end { width:62px; height:62px; background:var(--red); color:#fff; box-shadow:0 4px 20px var(--red-glow); }
+  .ctrl-end:hover { background:#dc2626; box-shadow:0 6px 28px var(--red-glow); }
+
+  /* ── VIDEO CALL: phone (touch) — fullscreen ── */
+  @media (pointer: coarse) {
+    #screen-call.has-video { position:fixed; inset:0; max-width:100%; width:100%; height:100dvh; gap:0; z-index:100; background:#000; overflow:hidden; }
+    #screen-call.has-video .video-area { position:absolute; inset:0; width:100%; height:100%; border-radius:0; display:block; z-index:0; }
+    #screen-call.has-video #remote-video { width:100%; height:100%; aspect-ratio:unset; object-fit:cover; }
+    #screen-call.has-video .call-header { position:absolute; top:0; left:0; right:0; z-index:10; padding:max(56px, calc(env(safe-area-inset-top) + 24px)) 24px 52px; background:linear-gradient(to bottom,rgba(0,0,0,0.78) 0%,transparent 100%); pointer-events:none; }
+    #screen-call.has-video .call-avatar { width:64px; height:64px; font-size:26px; }
+    #screen-call.has-video .call-controls { position:absolute; bottom:0; left:0; right:0; z-index:10; border-radius:0; border:none; padding:28px 24px max(52px, calc(env(safe-area-inset-bottom) + 28px)); background:linear-gradient(to top,rgba(0,0,0,0.82) 0%,transparent 100%); backdrop-filter:none; -webkit-backdrop-filter:none; }
+    #screen-call.has-video #local-video { position:absolute; bottom:140px; right:16px; width:96px; height:140px; border-radius:14px; border:2px solid rgba(255,255,255,0.2); z-index:20; }
+    #screen-call.has-video .no-video-placeholder { color:rgba(255,255,255,0.45); }
+  }
+
+  /* ── VIDEO CALL: desktop (mouse) — portrait box ── */
+  @media (pointer: fine) {
+    #screen-call.has-video { max-width:380px; gap:16px; }
+    #screen-call.has-video .video-area { border-radius:var(--radius); display:block; aspect-ratio:9/16; max-height:72vh; width:auto; max-width:100%; }
+    #screen-call.has-video #remote-video { aspect-ratio:unset; width:100%; height:100%; object-fit:cover; }
+  }
+  @media (pointer: fine) {
+    #screen-call.has-video .video-area[data-screen-share="1"] {
+      aspect-ratio: 16/9;
+      width: 100%;
+      max-width: 800px;
+      height: auto;
+      max-height: 80vh;
+    }
+    #screen-call.has-video .video-area[data-screen-share="1"] #remote-video {
+      aspect-ratio: 16/9;
+      width: 100%;
+      height: auto;
+    }
+  }
+
+  /* ── INCOMING CALL — fullscreen ── */
+  #screen-incoming {
+    position:fixed; inset:0; width:100%; height:100dvh;
+    display:none; flex-direction:column; align-items:center; justify-content:space-between;
+    padding:max(min(80px,12vh), calc(env(safe-area-inset-top) + 32px)) 32px max(min(64px,10vh), calc(env(safe-area-inset-bottom) + 32px));
+    z-index:200; text-align:center; overflow:hidden;
+    background:var(--bg);
+  }
+  #screen-incoming::before {
+    content:''; position:absolute; inset:0; z-index:0; pointer-events:none;
+    background:var(--inc-grad, radial-gradient(ellipse at 50% 28%, rgba(84,104,255,0.4) 0%, rgba(84,104,255,0.08) 50%, transparent 75%));
+    transition:background 0.4s ease;
+  }
+  .incoming-top { display:flex; flex-direction:column; align-items:center; gap:24px; position:relative; z-index:1; }
+  .incoming-label { font-size:11px; color:rgba(255,255,255,0.45); text-transform:uppercase; letter-spacing:2.5px; font-weight:600; }
+  .inc-avatar-wrap { position:relative; width:160px; height:160px; display:flex; align-items:center; justify-content:center; }
+  .inc-ring { position:absolute; border-radius:50%; border:1.5px solid rgba(255,255,255,0.18); animation:inc-ring 2.6s ease-out infinite; }
+  .inc-ring:nth-child(1) { width:118px; height:118px; animation-delay:0s; }
+  .inc-ring:nth-child(2) { width:142px; height:142px; animation-delay:0.65s; border-color:rgba(255,255,255,0.1); }
+  .inc-ring:nth-child(3) { width:162px; height:162px; animation-delay:1.3s; border-color:rgba(255,255,255,0.05); }
+  @keyframes inc-ring { 0%{transform:scale(0.8);opacity:0} 25%{opacity:1} 100%{transform:scale(1.12);opacity:0} }
+  .incoming-avatar { width:100px; height:100px; border-radius:50%; font-size:44px; font-weight:600; display:flex; align-items:center; justify-content:center; position:relative; z-index:2; border:2px solid rgba(255,255,255,0.15); box-shadow:0 12px 48px rgba(0,0,0,0.55); }
+  .incoming-name { font-size:30px; font-weight:700; letter-spacing:-0.5px; }
+  .incoming-type { font-size:14px; color:rgba(255,255,255,0.5); font-weight:400; display:flex; align-items:center; gap:6px; }
+  .incoming-type svg { width:14px; height:14px; opacity:0.6; }
+  .incoming-actions { display:flex; gap:64px; align-items:center; position:relative; z-index:1; }
+  .inc-btn { display:flex; flex-direction:column; align-items:center; gap:12px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .inc-circle { width:74px; height:74px; border-radius:50%; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s ease; color:#fff; }
+  .inc-circle svg { width:30px; height:30px; }
+  .inc-circle:active { transform:scale(0.86); }
+  .inc-accept { background:var(--green); box-shadow:0 6px 32px var(--green-glow); }
+  .inc-accept:hover { background:#16a34a; }
+  .inc-decline { background:var(--red); box-shadow:0 6px 32px var(--red-glow); }
+  .inc-decline:hover { background:#dc2626; }
+  .inc-label { font-size:12px; color:rgba(255,255,255,0.45); font-weight:500; letter-spacing:0.3px; }
+
+  /* ── TOAST ── */
+  #toast { position:fixed; top:20px; left:50%; transform:translateX(-50%) translateY(-80px); background:var(--surface3); border:1px solid var(--border2); color:var(--text); font-family:'Sora',sans-serif; font-size:13px; font-weight:500; padding:10px 20px; border-radius:100px; transition:transform 0.32s cubic-bezier(0.34,1.56,0.64,1); z-index:999; white-space:nowrap; box-shadow:0 8px 24px rgba(0,0,0,0.5); }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+
+  /* ── CONNECTING ── */
+  #connecting-overlay { display:none; position:fixed; inset:0; background:rgba(8,9,15,0.88); z-index:300; align-items:center; justify-content:center; flex-direction:column; gap:16px; font-size:15px; color:var(--text2); backdrop-filter:blur(12px); }
+  #connecting-overlay.show { display:flex; }
+  .spinner { width:36px; height:36px; border:2.5px solid var(--border2); border-top-color:var(--accent); border-radius:50%; animation:spin 0.75s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+
+  /* ── PWA HINT ── */
+  .pwa-hint { display:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--surface3); border:1px solid var(--border2); color:var(--text); font-size:13px; padding:14px 20px; border-radius:18px; text-align:center; max-width:300px; line-height:1.5; z-index:200; box-shadow:0 8px 32px rgba(0,0,0,0.5); }
+  .pwa-hint.show { display:block; }
+  .pwa-hint button { margin-top:10px; background:var(--accent); border:none; color:#fff; font-family:'Sora',sans-serif; font-size:12px; font-weight:600; padding:7px 18px; border-radius:20px; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+<div id="connecting-overlay"><div class="spinner"></div><span id="connecting-text">Соединение...</span></div>
+<div class="pwa-hint" id="pwa-hint">
+  <span id="pwa-hint-text"></span>
+  <br><button onclick="document.getElementById('pwa-hint').classList.remove('show')">Понятно</button>
+</div>
+
+<!-- SCREEN 1 -->
+<div id="screen-select">
+  <div class="logo-area">
+    <div class="logo-icon"><img id="app-icon-img" src="" alt=""></div>
+    <h1>Семейный звонок</h1>
+    <p>Кто ты?</p>
+  </div>
+  <span class="who-label">Выбери себя</span>
+  <div class="user-list" id="user-list-select"></div>
+</div>
+
+<!-- SCREEN 2 -->
+<div id="screen-home">
+  <div class="top-bar">
+    <div class="my-identity">
+      <div class="avatar" id="my-avatar-home" style="width:36px;height:36px;font-size:16px;"></div>
+      <span id="my-name-home"></span>
+    </div>
+    <button class="switch-btn" onclick="switchUser()">Сменить</button>
+  </div>
+  <div id="missed-section" style="display:none; flex-direction:column; gap:8px;"></div>
+  <span class="contacts-label">Позвонить</span>
+  <div class="contact-list" id="contact-list"></div>
+</div>
+
+<!-- SCREEN 3 -->
+<div id="screen-call">
+  <div class="call-header">
+    <div class="call-avatar" id="call-avatar"></div>
+    <div class="call-name" id="call-name-display"></div>
+    <div class="call-status"><div class="status-dot"></div><span id="call-status-text">Вызов...</span></div>
+    <div class="call-timer" id="call-timer" style="display:none">00:00</div>
+    <div class="conn-badge" id="conn-badge">
+      <div class="conn-badge-dot"></div>
+      <span class="conn-badge-text" id="conn-badge-text"></span>
+    </div>
+  </div>
+  <div class="video-area" id="video-area">
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="local-video" autoplay playsinline muted></video>
+    <div class="no-video-placeholder" id="no-video-msg">Ожидание видео...</div>
+  </div>
+  <div class="call-controls">
+    <button class="ctrl-btn ctrl-mute" id="btn-mute" onclick="toggleMute()" title="Микрофон">
+      <!-- mic-on -->
+      <svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      <!-- mic-off -->
+      <svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7 7 0 0 0 19 12v-2M5 10v2a7 7 0 0 0 11.28 4.72M9 9V4a3 3 0 0 1 5.12-2.12"/><path d="M15 9.34V4a3 3 0 0 0-5.94-.6"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+    </button>
+    <button class="ctrl-btn ctrl-cam" id="btn-cam" onclick="toggleCam()" style="display:none" title="Камера">
+      <!-- cam-on -->
+      <svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+      <!-- cam-off -->
+      <svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><line x1="2" y1="2" x2="22" y2="22"/><path d="M16 16H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m4 0h2a2 2 0 0 1 2 2v1"/><path d="M16 11l7-4v10"/></svg>
+    </button>
+    <button class="ctrl-btn ctrl-screen" id="btn-screen" onclick="toggleScreenShare()" style="display:none" title="Экран">
+      <!-- screen-on -->
+      <svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="3" width="20" height="14" rx="2"/>
+        <line x1="8" y1="21" x2="16" y2="21"/>
+        <line x1="12" y1="17" x2="12" y2="21"/>
+      </svg>
+      <!-- screen-off (когда активна) -->
+      <svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+        <rect x="2" y="3" width="20" height="14" rx="2"/>
+        <line x1="8" y1="21" x2="16" y2="21"/>
+        <line x1="12" y1="17" x2="12" y2="21"/>
+        <line x1="2" y1="2" x2="22" y2="22"/>
+      </svg>
+    </button>
+    <button class="ctrl-btn ctrl-end" onclick="endCall()" title="Завершить">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.83 3.77 5.1 6.6 6.6l2.2-2.2c.28-.28.68-.37 1.02-.25 1.12.37 2.33.57 3.58.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.24 1.02L6.6 10.8z" transform="scale(-1,1) translate(-24,0)"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- SCREEN 4 -->
+<div id="screen-incoming">
+  <div class="incoming-top">
+    <span class="incoming-label">Входящий звонок</span>
+    <div class="inc-avatar-wrap">
+      <div class="inc-ring"></div>
+      <div class="inc-ring"></div>
+      <div class="inc-ring"></div>
+      <div class="incoming-avatar" id="inc-avatar"></div>
+    </div>
+    <div class="incoming-name" id="inc-name"></div>
+    <div class="incoming-type" id="inc-type"></div>
+  </div>
+  <div class="incoming-actions">
+    <div class="inc-btn" onclick="declineCall()">
+      <button class="inc-circle inc-decline">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.83 3.77 5.1 6.6 6.6l2.2-2.2c.28-.28.68-.37 1.02-.25 1.12.37 2.33.57 3.58.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.24 1.02L6.6 10.8z" transform="scale(-1,1) translate(-24,0)"/></svg>
+      </button>
+      <span class="inc-label">Отклонить</span>
+    </div>
+    <div class="inc-btn" onclick="acceptCall()">
+      <button class="inc-circle inc-accept">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.83 3.77 5.1 6.6 6.6l2.2-2.2c.28-.28.68-.37 1.02-.25 1.12.37 2.33.57 3.58.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.24 1.02L6.6 10.8z"/></svg>
+      </button>
+      <span class="inc-label">Принять</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const CONFIG = {
+  authApiUrl: '',   // будет определён автоматически
+  livekitUrl: '',   // будет определён автоматически
+  users: [],        // загружается с /users при старте
+  pollInterval: 3000,
+};
+
+// ---- PWA Icon ----
+function generateIcon(size) {
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  const r = size * 0.25; // border-radius ~64px из 260px = 24.6%
+
+  // ── Rounded rect clip ──
+  ctx.beginPath();
+  ctx.moveTo(r, 0); ctx.lineTo(size - r, 0);
+  ctx.quadraticCurveTo(size, 0, size, r);
+  ctx.lineTo(size, size - r);
+  ctx.quadraticCurveTo(size, size, size - r, size);
+  ctx.lineTo(r, size);
+  ctx.quadraticCurveTo(0, size, 0, size - r);
+  ctx.lineTo(0, r);
+  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.closePath();
+  ctx.save();
+  ctx.clip();
+
+  // ── Gradient background ──
+  const grad = ctx.createLinearGradient(0, 0, size, size);
+  grad.addColorStop(0,    '#6e7bff');
+  grad.addColorStop(0.55, '#9b78ff');
+  grad.addColorStop(1,    '#ff7abd');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  // ── Highlight blob (верхний левый) ──
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath();
+  ctx.arc(size * -0.08, size * -0.08, size * 0.52, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ── Phone path (масштабирован из viewBox 256×256) ──
+  const sc = size / 256;
+  ctx.save();
+  ctx.scale(sc, sc);
+
+  // Тень под трубкой
+  ctx.shadowColor = 'rgba(0,0,0,0.28)';
+  ctx.shadowBlur  = 10 / sc;
+  ctx.shadowOffsetY = 14 / sc;
+
+  // Тело трубки — оригинальный path из дизайна
+  const phonePath = new Path2D(
+    'M77 36c-14 6-25 28-21 46 10 47 71 108 118 118 18 4 40-7 46-21 3-7 0-15-7-20l-30-20' +
+    'c-8-5-18-4-25 3l-12 12c-26-12-46-32-58-58l12-12c7-7 8-17 3-25L83 43c-5-7-13-10-20-7Z'
+  );
+  // Градиент тела трубки
+  const phoneGrad = ctx.createLinearGradient(60, 40, 205, 210);
+  phoneGrad.addColorStop(0,    '#3b3d46');
+  phoneGrad.addColorStop(0.55, '#161820');
+  phoneGrad.addColorStop(1,    '#3a3b43');
+  ctx.fillStyle = phoneGrad;
+  ctx.fill(phonePath);
+
+  ctx.shadowColor = 'transparent';
+
+  // Блик на рукоятке (верхний)
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth   = 9;
+  ctx.lineCap     = 'round';
+  ctx.beginPath();
+  ctx.moveTo(73, 48);
+  ctx.bezierCurveTo(65, 53, 61, 64, 63, 73);
+  ctx.stroke();
+
+  // Блик на рукоятке (нижний)
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth   = 8;
+  ctx.beginPath();
+  ctx.moveTo(184, 171);
+  ctx.bezierCurveTo(194, 172, 202, 167, 209, 159);
+  ctx.stroke();
+
+  // Световая дуга по телу трубки
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth   = 16;
+  ctx.beginPath();
+  ctx.moveTo(95, 105);
+  ctx.bezierCurveTo(111, 129, 129, 147, 153, 161);
+  ctx.stroke();
+
+  // Сигнальные дуги (wifi-волны)
+  ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+  ctx.lineWidth   = 8;
+  ctx.beginPath();
+  ctx.moveTo(170, 50);
+  ctx.bezierCurveTo(185, 54, 196, 63, 202, 78);
+  ctx.moveTo(166, 80);
+  ctx.bezierCurveTo(172, 83, 176, 88, 178, 95);
+  ctx.stroke();
+
+  ctx.restore();
+  ctx.restore();
+
+  return c.toDataURL('image/png');
+}
+
+function setupPWA() {
+  const icon192 = generateIcon(192);
+  const icon512 = generateIcon(512);
+  const icon180 = generateIcon(180);
+
+  document.getElementById('apple-icon').href = icon180;
+  document.getElementById('app-icon-img').src = icon192;
+
+  const manifest = {
+    name: 'Семейный звонок',
+    short_name: 'Звонок',
+    description: 'Звонки для семьи',
+    start_url: '/',
+    display: 'standalone',
+    background_color: '#08090f',
+    theme_color: '#08090f',
+    orientation: 'portrait',
+    icons: [
+      { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+      { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+  document.getElementById('manifest-link').href = URL.createObjectURL(blob);
+
+  // Register real SW for Web Push
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').then(reg => {
+      console.log('SW registered', reg.scope);
+    }).catch(e => console.warn('SW error:', e));
+
+    // Listen for messages from SW (incoming call / decline via push notification)
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (e.data && e.data.type === 'incoming_call') {
+        handleIncomingCallData(e.data);
+      } else if (e.data && e.data.type === 'call_declined_by_user') {
+        // Пользователь нажал "Отклонить" прямо в уведомлении
+        if (pendingIncoming) {
+          stopCancelPolling();
+          pendingIncoming = null;
+          showHome();
+        }
+      }
+    });
+  }
+
+  showInstallHint();
+}
+
+function showInstallHint() {
+  if (window.matchMedia('(display-mode: standalone)').matches) return;
+  if (localStorage.getItem('pwa_hint_shown')) return;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isAndroid = /android/i.test(navigator.userAgent);
+  let msg = '';
+  if (isIOS) msg = 'Добавь приложение на экран: нажми ⎙ внизу Safari → «На экран "Домой"»';
+  else if (isAndroid) msg = 'Добавь на рабочий стол: меню Chrome (⋮) → «Добавить на главный экран»';
+  else return;
+  setTimeout(() => {
+    document.getElementById('pwa-hint-text').textContent = msg;
+    document.getElementById('pwa-hint').classList.add('show');
+    localStorage.setItem('pwa_hint_shown', '1');
+  }, 2000);
+}
+
+// ---- Web Push ----
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  return new Uint8Array([...rawData].map(c => c.charCodeAt(0)));
+}
+
+async function setupWebPush(userId) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') return;
+
+    // Всегда создаём свежую подписку — старая может быть протухшей (410)
+    const oldSub = await reg.pushManager.getSubscription();
+    if (oldSub) await oldSub.unsubscribe();
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(CONFIG.vapidPublicKey)
+    });
+
+    await fetch(`${CONFIG.authApiUrl}/subscribe-push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, subscription: sub.toJSON() })
+    });
+    console.log('Web Push subscribed for', userId);
+  } catch(e) {
+    console.warn('Web Push setup failed:', e);
+  }
+}
+
+// ---- App state ----
+let myUser = null, currentRoom = null, callState = null;
+let timerInterval = null, timerSec = 0;
+let muteMic = false, muteVideo = false, pollTimer = null;
+let screenShareEnabled = false;
+let screenShareLocalTrack = null;
+let pendingIncoming = null;
+let remoteVideoAttached = false;
+let declineCheckTimer = null, callTimeoutTimer = null, cancelCheckTimer = null;
+let callEndInProgress = false;
+let callWasConnected = false;
+let heartbeatTimer = null;
+let dialToneCtx = null, dialToneInterval = null;
+let ringtoneCtx = null;
+let wakeLock = null;
+let onlineStatusTimer = null;
+const contactState = {}; // { userId: { online, busy } }
+
+function buildSelectScreen() {
+  const ul = document.getElementById('user-list-select');
+  ul.innerHTML = '';
+  CONFIG.users.forEach(u => {
+    const btn = document.createElement('button');
+    btn.className = 'user-btn';
+    btn.innerHTML = `<div class="avatar" style="background:${u.color}22;color:${u.color};width:42px;height:42px;font-size:22px">${u.emoji}</div><span>${u.name}</span>`;
+    btn.onclick = () => selectUser(u);
+    ul.appendChild(btn);
+  });
+}
+
+function selectUser(u) {
+  myUser = u;
+  localStorage.setItem('family_call_user', u.id);
+  setupWebPush(u.id);
+  showHome();
+}
+
+function switchUser() {
+  stopPolling();
+  stopHeartbeat();
+  stopOnlinePolling();
+  myUser = null;
+  localStorage.removeItem('family_call_user');
+  showScreen('screen-select');
+}
+
+function showHome() {
+  const av = document.getElementById('my-avatar-home');
+  av.textContent = myUser.emoji;
+  av.style.background = myUser.color + '22';
+  av.style.color = myUser.color;
+  document.getElementById('my-name-home').textContent = myUser.name;
+  const cl = document.getElementById('contact-list');
+  cl.innerHTML = '';
+  CONFIG.users.filter(u => u.id !== myUser.id).forEach(u => {
+    const card = document.createElement('div');
+    card.className = 'contact-card';
+    card.innerHTML = `
+      <div class="avatar-wrap">
+        <div class="avatar" style="background:${u.color}22;color:${u.color};width:46px;height:46px;font-size:24px">${u.emoji}</div>
+        <div class="online-dot" id="dot-${u.id}"></div>
+      </div>
+      <div class="contact-info"><div class="contact-name">${u.name}</div><div class="contact-sub" id="sub-${u.id}">Не в сети</div></div>
+      <div class="call-btns">
+        <button class="call-btn btn-audio" title="Аудио" onclick="startCall('${u.id}',false)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.62 3.45 2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.8-1.8a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+        <button class="call-btn btn-video" title="Видео" onclick="startCall('${u.id}',true)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+        </button>
+      </div>`;
+    cl.appendChild(card);
+  });
+  showScreen('screen-home');
+  startPolling();
+  startHeartbeat();
+  startOnlinePolling();
+  fetchMissedCalls();
+}
+
+async function startCall(toId, withVideo) {
+  const toUser = CONFIG.users.find(u => u.id === toId);
+  if (!toUser) return;
+  const roomName = `call_${Date.now()}`;
+  stopPolling();
+  showConnecting('Вызов ' + toUser.name + '...');
+  try {
+    const token = await getToken(roomName, myUser.id);
+    const notifyRes = await fetch(`${CONFIG.authApiUrl}/notify-call?from=${myUser.id}&to=${toId}&room=${encodeURIComponent(roomName)}&video=${withVideo?'1':'0'}`);
+    const notifyData = await notifyRes.json();
+    if (notifyData.busy) {
+      hideConnecting();
+      toast(toUser.name + ' сейчас занят');
+      showHome();
+      return;
+    }
+    await joinRoom(roomName, token, withVideo);
+    callState = { room: roomName, from: myUser.id, to: toId, withVideo };
+    hideConnecting();
+    showCallScreen(toUser, withVideo, false);
+    playDialTone();
+    startDeclinePolling(roomName);
+  } catch(e) {
+    hideConnecting();
+    toast('Ошибка: ' + e.message);
+    showHome();
+  }
+}
+
+function startDeclinePolling(roomName) {
+  // 45 секунд — нет ответа
+  callTimeoutTimer = setTimeout(() => {
+    stopDeclinePolling();
+    endCall();
+    toast('Нет ответа');
+  }, 45000);
+  // Поллинг отклонения каждые 2 сек
+  declineCheckTimer = setInterval(async () => {
+    try {
+      const res = await fetch(`${CONFIG.authApiUrl}/check-declined?room=${encodeURIComponent(roomName)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.declined) {
+        stopDeclinePolling();
+        endCall();
+        toast('Звонок отклонён');
+      }
+    } catch(_) {}
+  }, 2000);
+}
+
+function stopDeclinePolling() {
+  if (declineCheckTimer) { clearInterval(declineCheckTimer); declineCheckTimer = null; }
+  if (callTimeoutTimer) { clearTimeout(callTimeoutTimer); callTimeoutTimer = null; }
+  stopDialTone();
+}
+
+function startPolling() {
+  if (!myUser) return;
+  checkIncoming(); // immediate check
+  pollTimer = setInterval(checkIncoming, CONFIG.pollInterval);
+}
+
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+}
+
+function startHeartbeat() {
+  stopHeartbeat();
+  sendHeartbeat();
+  heartbeatTimer = setInterval(sendHeartbeat, 10000);
+}
+
+function stopHeartbeat() {
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+}
+
+async function sendHeartbeat() {
+  if (!myUser) return;
+  try {
+    await fetch(`${CONFIG.authApiUrl}/heartbeat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: myUser.id })
+    });
+  } catch(_) {}
+}
+
+function startOnlinePolling() {
+  stopOnlinePolling();
+  fetchContactsStatus();
+  onlineStatusTimer = setInterval(fetchContactsStatus, 12000);
+}
+
+function stopOnlinePolling() {
+  if (onlineStatusTimer) { clearInterval(onlineStatusTimer); onlineStatusTimer = null; }
+}
+
+async function fetchMissedCalls() {
+  if (!myUser) return;
+  try {
+    const res = await fetch(`${CONFIG.authApiUrl}/missed-calls?userId=${myUser.id}`);
+    if (!res.ok) return;
+    const calls = await res.json();
+    renderMissedCalls(calls);
+  } catch(_) {}
+}
+
+function renderMissedCalls(calls) {
+  const section = document.getElementById('missed-section');
+  if (!calls || calls.length === 0) { section.style.display = 'none'; return; }
+  section.innerHTML = '<span class="missed-label">Пропущенные</span>';
+  calls.forEach(c => {
+    const u = CONFIG.users.find(x => x.id === c.from) || { name: c.from, emoji: '❓', color: '#aaa' };
+    const card = document.createElement('div');
+    card.className = 'missed-card';
+    card.innerHTML = `
+      <div class="avatar" style="background:${u.color}22;color:${u.color};width:42px;height:42px;font-size:22px">${u.emoji}</div>
+      <div class="missed-info">
+        <div class="missed-name">${u.name}</div>
+        <div class="missed-time">${formatTimeAgo(c.time)}</div>
+      </div>
+      <button class="recall-btn" onclick="document.getElementById('missed-section').style.display='none'; startCall('${c.from}', false);">Перезвонить</button>`;
+    section.appendChild(card);
+  });
+  section.style.display = 'flex';
+}
+
+function formatTimeAgo(ts) {
+  const diff = Date.now() - ts;
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return 'только что';
+  if (min < 60) return `${min} мин назад`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} ч назад`;
+  return `${Math.floor(h / 24)} д назад`;
+}
+
+async function fetchContactsStatus() {
+  if (!myUser) return;
+  try {
+    const contacts = CONFIG.users.filter(u => u.id !== myUser.id);
+    const res = await fetch(`${CONFIG.authApiUrl}/online-status`);
+    if (!res.ok) return;
+    const data = await res.json();
+    contacts.forEach(u => {
+      contactState[u.id] = {
+        online: !!(data[u.id]?.online),
+        busy: !!(data[u.id]?.busy)
+      };
+    });
+    updateContactCards();
+  } catch(_) {}
+}
+
+function updateContactCards() {
+  CONFIG.users.forEach(u => {
+    if (u.id === myUser?.id) return;
+    const dot = document.getElementById(`dot-${u.id}`);
+    const sub = document.getElementById(`sub-${u.id}`);
+    if (!dot || !sub) return;
+    const { online, busy } = contactState[u.id] || {};
+    if (busy) {
+      dot.className = 'online-dot busy';
+      sub.textContent = 'Занят';
+      sub.style.color = '#f97316';
+    } else if (online) {
+      dot.className = 'online-dot online';
+      sub.textContent = 'Онлайн';
+      sub.style.color = 'var(--green)';
+    } else {
+      dot.className = 'online-dot';
+      sub.textContent = 'Не в сети';
+      sub.style.color = '';
+    }
+  });
+}
+
+async function checkIncoming() {
+  if (!myUser || pendingIncoming) return;
+  try {
+    const res = await fetch(`${CONFIG.authApiUrl}/check-incoming?userId=${myUser.id}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.from && data.room) {
+      stopPolling();
+      const fromUser = CONFIG.users.find(u => u.id === data.from) || { name: data.from, emoji: '❓', color: '#aaa' };
+      showIncomingScreen(fromUser, data.room, data.video === '1');
+    }
+  } catch(_) {}
+}
+
+// Called when SW sends incoming call via postMessage (push notification click)
+function handleIncomingCallData(data) {
+  if (!myUser || !data.from || !data.room) return;
+  stopPolling();
+  const fromUser = CONFIG.users.find(u => u.id === data.from) || { name: data.from, emoji: '❓', color: '#aaa' };
+  showIncomingScreen(fromUser, data.room, data.video === '1');
+}
+
+function showIncomingScreen(fromUser, room, withVideo) {
+  stopCancelPolling();
+  pendingIncoming = { fromUser, room, withVideo };
+  document.getElementById('inc-avatar').textContent = fromUser.emoji;
+  document.getElementById('inc-avatar').style.background = fromUser.color + '33';
+  document.getElementById('inc-name').textContent = fromUser.name;
+  const typeEl = document.getElementById('inc-type');
+  if (withVideo) {
+    typeEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg> Видеозвонок`;
+  } else {
+    typeEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.62 3.45 2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.18 6.18l1.8-1.8a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Аудиозвонок`;
+  }
+  // Динамический градиент фона по цвету звонящего
+  const c = fromUser.color;
+  document.getElementById('screen-incoming').style.setProperty('--inc-grad',
+    `radial-gradient(ellipse at 50% 28%, ${c}55 0%, ${c}18 45%, transparent 75%)`);
+  showScreen('screen-incoming');
+  playRingtone();
+  // Поллинг на случай если звонящий отменил вызов
+  cancelCheckTimer = setInterval(async () => {
+    try {
+      const res = await fetch(`${CONFIG.authApiUrl}/check-declined?room=${encodeURIComponent(room)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.declined) {
+        stopCancelPolling();
+        pendingIncoming = null;
+        toast('Звонок отменён');
+        showHome();
+      }
+    } catch(_) {}
+  }, 2000);
+}
+
+function stopCancelPolling() {
+  if (cancelCheckTimer) { clearInterval(cancelCheckTimer); cancelCheckTimer = null; }
+  stopRingtone();
+}
+
+function playDialTone() {
+  stopDialTone();
+  try {
+    dialToneCtx = new AudioContext();
+    const beep = () => {
+      if (!dialToneCtx) return;
+      const t = dialToneCtx.currentTime;
+      [440, 480].forEach(freq => {
+        const o = dialToneCtx.createOscillator();
+        const g = dialToneCtx.createGain();
+        o.connect(g); g.connect(dialToneCtx.destination);
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.12, t);
+        g.gain.setValueAtTime(0.12, t + 0.9);
+        g.gain.linearRampToValueAtTime(0, t + 1.0);
+        o.start(t); o.stop(t + 1.0);
+      });
+    };
+    beep();
+    dialToneInterval = setInterval(beep, 3000);
+  } catch(_) {}
+}
+
+function stopDialTone() {
+  if (dialToneInterval) { clearInterval(dialToneInterval); dialToneInterval = null; }
+  if (dialToneCtx) { dialToneCtx.close(); dialToneCtx = null; }
+}
+
+async function acquireWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch(_) {}
+}
+
+function releaseWakeLock() {
+  if (wakeLock) { wakeLock.release(); wakeLock = null; }
+}
+
+function playRingtone() {
+  stopRingtone(); // закрыть предыдущий если был
+  try {
+    ringtoneCtx = new AudioContext();
+    const ctx = ringtoneCtx;
+    let t = ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.3, t + i * 1.2);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 1.2 + 0.4);
+      o.start(t + i * 1.2); o.stop(t + i * 1.2 + 0.4);
+    }
+    // Закрыть автоматически после воспроизведения
+    setTimeout(() => stopRingtone(), 4000);
+  } catch(_) {}
+}
+
+function stopRingtone() {
+  if (ringtoneCtx) {
+    try { ringtoneCtx.close(); } catch(_) {}
+    ringtoneCtx = null;
+  }
+}
+
+async function acceptCall() {
+  stopRingtone();
+  if (!pendingIncoming) return;
+  stopCancelPolling();
+  const { fromUser, room, withVideo } = pendingIncoming;
+  showConnecting('Подключение...');
+  try {
+    const token = await getToken(room, myUser.id);
+    await joinRoom(room, token, withVideo);
+    callState = { room, from: pendingIncoming.fromUser.id, to: myUser.id, withVideo };
+    hideConnecting();
+    showCallScreen(fromUser, withVideo, true);
+  } catch(e) {
+    hideConnecting();
+    toast('Ошибка: ' + e.message);
+    showHome();
+  }
+  pendingIncoming = null;
+}
+
+async function declineCall() {
+  stopRingtone();
+  stopCancelPolling();
+  if (pendingIncoming) {
+    const inc = pendingIncoming;
+    pendingIncoming = null;
+    try { await fetch(`${CONFIG.authApiUrl}/decline-call?room=${encodeURIComponent(inc.room)}&source=ui-button&from=${inc.fromUser.id}&to=${myUser.id}`); } catch(_) {}
+    try { fetch(`${CONFIG.authApiUrl}/end-call?room=${encodeURIComponent(inc.room)}`); } catch(_) {}
+  }
+  showHome();
+}
+
+async function getToken(room, identity) {
+  const res = await fetch(`${CONFIG.authApiUrl}/getToken?room=${encodeURIComponent(room)}&identity=${encodeURIComponent(identity)}`);
+  if (!res.ok) throw new Error('Не удалось получить токен');
+  const data = await res.json();
+  return data.token;
+}
+
+async function joinRoom(roomName, token, withVideo) {
+  if (currentRoom) { await currentRoom.disconnect(); currentRoom = null; }
+  // adaptiveStream:false — иначе LiveKit не подписывается на трек если video element скрыт
+  const room = new LivekitClient.Room({ adaptiveStream: false, dynacast: true });
+  room.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+    if (track.kind === 'video') {
+      if (track.source === LivekitClient.Track.Source.ScreenShare) {
+        // Это трек экрана собеседника — показываем в основном видео
+        const rv = document.getElementById('remote-video');
+        track.attach(rv);
+        rv.style.objectFit = 'contain';
+        rv.style.background = '#000';
+        // Переключить video-area на горизонтальный формат для экрана
+        const va = document.getElementById('video-area');
+        va.style.aspectRatio = '16/9';
+        va.style.maxWidth = '100%';
+        va.style.width = '100%';
+        // Убрать портретные ограничения десктопа
+        va.dataset.screenShare = '1';
+        document.getElementById('no-video-msg').style.display = 'none';
+        remoteVideoAttached = true;
+        toast('Собеседник показывает экран');
+      } else {
+        // Обычная камера
+        const rv = document.getElementById('remote-video');
+        track.attach(rv);
+        rv.style.objectFit = 'cover';
+        const va = document.getElementById('video-area');
+        va.style.aspectRatio = '';
+        va.style.width = '';
+        va.style.maxWidth = '';
+        delete va.dataset.screenShare;
+        document.getElementById('no-video-msg').style.display = 'none';
+        remoteVideoAttached = true;
+      }
+    }
+    if (track.kind === 'audio') {
+      const el = track.attach(); el.style.display = 'none'; document.body.appendChild(el);
+    }
+    updateCallStatus('Соединено'); startTimer();
+  });
+  room.on(LivekitClient.RoomEvent.ParticipantConnected, () => { callWasConnected = true; stopDeclinePolling(); updateCallStatus('Собеседник подключился'); });
+  room.on(LivekitClient.RoomEvent.ParticipantDisconnected, () => { toast('Собеседник отключился'); endCall(); });
+  room.on(LivekitClient.RoomEvent.Disconnected, (reason) => {
+    endCall();
+  });
+  // Локальное видео — вешаем через событие публикации трека
+  room.on(LivekitClient.RoomEvent.LocalTrackPublished, (pub) => {
+    if (pub.kind === 'video' && pub.track) {
+      pub.track.attach(document.getElementById('local-video'));
+    }
+  });
+  await room.connect(CONFIG.livekitUrl, token);
+  acquireWakeLock();
+
+  // Через 4 секунды после подключения проверяем тип соединения
+  setTimeout(async () => {
+    try {
+      // LiveKit 2.x — путь к PC изменился
+      const pc = room.engine?.publisher?.pc
+        || room.engine?.pcManager?.publisher?.pc
+        || room.engine?.subscriber?.pc;
+
+      if (!pc) {
+        return;
+      }
+      const stats = await pc.getStats();
+      let connectionType = 'неизвестно';
+      let localCandidate = '';
+      let remoteCandidate = '';
+
+      const candidates = {};
+      stats.forEach(r => {
+        if (r.type === 'local-candidate')  candidates[r.id] = r;
+        if (r.type === 'remote-candidate') candidates[r.id] = r;
+      });
+
+      stats.forEach(report => {
+        if (report.type === 'candidate-pair' && report.state === 'succeeded') {
+          const local  = candidates[report.localCandidateId];
+          const remote = candidates[report.remoteCandidateId];
+          if (local)  localCandidate  = local.candidateType;   // host/srflx/relay
+          if (remote) remoteCandidate = remote.candidateType;
+          if (localCandidate === 'relay' || remoteCandidate === 'relay') {
+            connectionType = '🔴 TURN (через сервер)';
+          } else if (localCandidate === 'host' || localCandidate === 'srflx') {
+            connectionType = '🟢 P2P (напрямую)';
+          }
+        }
+      });
+
+      const isP2P = !(localCandidate === 'relay' || remoteCandidate === 'relay');
+      const badge = document.getElementById('conn-badge');
+      const badgeText = document.getElementById('conn-badge-text');
+      if (badge && badgeText) {
+        badge.className = 'conn-badge show ' + (isP2P ? 'p2p' : 'turn');
+        badgeText.textContent = isP2P ? 'P2P' : 'TURN';
+      }
+      console.log(`Соединение: ${isP2P ? 'P2P' : 'TURN'} | local: ${localCandidate} | remote: ${remoteCandidate}`);
+    } catch(e) {
+      console.warn('Stats error:', e);
+    }
+  }, 8000);
+
+  await room.localParticipant.setMicrophoneEnabled(true);
+  await room.localParticipant.setCameraEnabled(withVideo, {
+    resolution: { width: 1280, height: 720, frameRate: 30 },
+    encoding: { maxBitrate: 1_500_000, maxFramerate: 30 }
+  });
+  currentRoom = room;
+}
+
+function showCallScreen(user, withVideo, isAnswered) {
+  document.getElementById('call-avatar').textContent = user.emoji;
+  document.getElementById('call-avatar').style.background = user.color + '22';
+  document.getElementById('call-avatar').style.color = user.color;
+  document.getElementById('call-name-display').textContent = user.name;
+  document.getElementById('btn-cam').style.display = withVideo ? 'flex' : 'none';
+  document.getElementById('btn-screen').style.display = 'flex';
+  const va = document.getElementById('video-area');
+  withVideo ? va.classList.add('active') : va.classList.remove('active');
+  document.getElementById('screen-call').classList.toggle('has-video', withVideo);
+  document.getElementById('no-video-msg').style.display = remoteVideoAttached ? 'none' : 'flex';
+  updateCallStatus(isAnswered ? 'Соединено' : 'Вызов...');
+  showScreen('screen-call');
+  if (isAnswered) startTimer();
+}
+
+function updateCallStatus(txt) { document.getElementById('call-status-text').textContent = txt; }
+
+function startTimer() {
+  if (timerInterval) return;
+  timerSec = 0;
+  const el = document.getElementById('call-timer');
+  el.style.display = 'block';
+  timerInterval = setInterval(() => {
+    timerSec++;
+    const m = String(Math.floor(timerSec/60)).padStart(2,'0');
+    const s = String(timerSec%60).padStart(2,'0');
+    el.textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+async function toggleMute() {
+  if (!currentRoom) return;
+  muteMic = !muteMic;
+  await currentRoom.localParticipant.setMicrophoneEnabled(!muteMic);
+  const btn = document.getElementById('btn-mute');
+  btn.classList.toggle('on', muteMic);
+  btn.querySelector('.ic-on').style.display = muteMic ? 'none' : '';
+  btn.querySelector('.ic-off').style.display = muteMic ? '' : 'none';
+}
+
+async function toggleCam() {
+  if (!currentRoom) return;
+  muteVideo = !muteVideo;
+  await currentRoom.localParticipant.setCameraEnabled(!muteVideo);
+  const btn = document.getElementById('btn-cam');
+  btn.classList.toggle('on', muteVideo);
+  btn.querySelector('.ic-on').style.display = muteVideo ? 'none' : '';
+  btn.querySelector('.ic-off').style.display = muteVideo ? '' : 'none';
+  document.getElementById('local-video').style.opacity = muteVideo ? '0' : '1';
+}
+
+async function toggleScreenShare() {
+  if (!currentRoom) return;
+  const btn = document.getElementById('btn-screen');
+
+  if (!screenShareEnabled) {
+    try {
+      const screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 15, width: { ideal: 1280 } },
+        audio: false  // аудио системы не берём — микрофон остаётся работать отдельно
+      });
+
+      const screenTrack = screenStream.getVideoTracks()[0];
+
+      // Публикуем трек экрана в LiveKit как отдельный источник
+      // НЕ заменяем камеру — оба трека идут параллельно
+      const screenPub = await currentRoom.localParticipant.publishTrack(screenTrack, {
+        name: 'screen',
+        source: LivekitClient.Track.Source.ScreenShare,
+        simulcast: false,
+        videoEncoding: { maxBitrate: 1_000_000, maxFramerate: 15 }
+      });
+      screenShareLocalTrack = screenPub.track;
+
+      screenShareEnabled = true;
+      btn.classList.add('on');
+      btn.querySelector('.ic-on').style.display = 'none';
+      btn.querySelector('.ic-off').style.display = '';
+      toast('Демонстрация экрана включена');
+      const lv = document.getElementById('local-video');
+      lv.style.width = '240px';
+      lv.style.height = '135px';
+      lv.style.aspectRatio = '16/9';
+      lv.style.objectFit = 'contain';
+      lv.style.background = '#000';
+
+      // Если пользователь сам остановил через системный UI (кнопка "Стоп")
+      screenTrack.addEventListener('ended', () => {
+        if (screenShareEnabled) toggleScreenShare();
+      });
+
+    } catch(e) {
+      if (e.name !== 'NotAllowedError') {
+        toast('Ошибка: ' + e.message);
+      }
+      // NotAllowedError — пользователь отменил выбор экрана, просто игнорируем
+    }
+
+  } else {
+    try {
+      if (screenShareLocalTrack) {
+        screenShareLocalTrack.stop();
+        await currentRoom.localParticipant.unpublishTrack(screenShareLocalTrack);
+        screenShareLocalTrack = null;
+      }
+    } catch(e) {}
+
+    screenShareEnabled = false;
+    btn.classList.remove('on');
+    btn.querySelector('.ic-on').style.display = '';
+    btn.querySelector('.ic-off').style.display = 'none';
+    toast('Демонстрация экрана выключена');
+    const lv = document.getElementById('local-video');
+    lv.style.width = '';
+    lv.style.height = '';
+    lv.style.aspectRatio = '';
+    lv.style.objectFit = '';
+    lv.style.background = '';
+    // Вернуть камеру в local-video
+    currentRoom.localParticipant.videoTrackPublications.forEach(pub => {
+      if (pub.source !== LivekitClient.Track.Source.ScreenShare && pub.track) {
+        pub.track.attach(lv);
+      }
+    });
+  }
+}
+
+async function endCall() {
+  // Флаг реентрантности: room.disconnect() → RoomEvent.Disconnected → endCall() снова.
+  // Без флага второй вызов видит уже обновлённый callState (если Denis начал новый звонок)
+  // и шлёт decline-call на НОВЫЙ room.
+  if (callEndInProgress) return;
+  callEndInProgress = true;
+
+  const state = callState;
+  const room = currentRoom;
+  callState = null;
+  currentRoom = null;
+
+  if (state && state.from === myUser?.id && !callWasConnected) {
+    try { fetch(`${CONFIG.authApiUrl}/decline-call?room=${encodeURIComponent(state.room)}&source=endcall&from=${state.from}&to=${state.to}`); } catch(_) {}
+  }
+  callWasConnected = false;
+  if (state) {
+    try { fetch(`${CONFIG.authApiUrl}/end-call?room=${encodeURIComponent(state.room)}`); } catch(_) {}
+  }
+  stopDeclinePolling(); // уже вызывает stopDialTone()
+  stopCancelPolling();
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (room) { await room.disconnect(); }
+  document.querySelectorAll('audio').forEach(el => el.remove());
+  document.getElementById('screen-call').classList.remove('has-video');
+  muteMic = false; muteVideo = false; remoteVideoAttached = false;
+  document.getElementById('remote-video').style.objectFit = 'cover';
+  const va = document.getElementById('video-area');
+  va.style.aspectRatio = '';
+  va.style.width = '';
+  va.style.maxWidth = '';
+  delete va.dataset.screenShare;
+  screenShareEnabled = false;
+  document.getElementById('btn-screen')?.style && (document.getElementById('btn-screen').style.display = 'none');
+  document.getElementById('call-timer').style.display = 'none';
+  document.getElementById('call-timer').textContent = '00:00';
+  const badge = document.getElementById('conn-badge');
+  if (badge) badge.className = 'conn-badge';
+  releaseWakeLock();
+  callEndInProgress = false;
+  showHome();
+}
+
+function showScreen(id) {
+  ['screen-select','screen-home','screen-call','screen-incoming'].forEach(s => {
+    document.getElementById(s).style.display = 'none';
+  });
+  document.getElementById(id).style.display = 'flex';
+}
+
+function showConnecting(msg) {
+  document.getElementById('connecting-text').textContent = msg || 'Соединение...';
+  document.getElementById('connecting-overlay').classList.add('show');
+}
+
+function hideConnecting() { document.getElementById('connecting-overlay').classList.remove('show'); }
+
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// Check incoming when app comes back to foreground
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    if (currentRoom) acquireWakeLock();
+    if (myUser && !currentRoom && !pendingIncoming) checkIncoming();
+  }
+});
+
+// ---- Config loader ----
+async function loadConfig() {
+  try {
+    // Определяем authApiUrl автоматически из текущего домена
+    // Если открыто call.example.com → api будет api.example.com
+    const hostname = window.location.hostname;
+    const parts = hostname.split('.');
+    parts[0] = 'api';
+    CONFIG.authApiUrl = window.location.protocol + '//' + parts.join('.');
+    CONFIG.livekitUrl = 'wss://' + hostname.replace(
+      parts[0], 'live'
+    ).replace('call.', 'live.');
+
+    // Загружаем пользователей с сервера
+    const res = await fetch(`${CONFIG.authApiUrl}/users`);
+    if (res.ok) {
+      const users = await res.json();
+      if (users.length > 0) CONFIG.users = users;
+    }
+  } catch(e) {
+    console.warn('Config load failed, using defaults:', e);
+  }
+}
+
+// ---- Init ----
+setupPWA();
+
+// Check URL params (set by SW when user taps push notification)
+const urlParams = new URLSearchParams(window.location.search);
+const urlFrom = urlParams.get('from');
+const urlRoom = urlParams.get('room');
+const urlVideo = urlParams.get('video');
+
+loadConfig().then(() => {
+  buildSelectScreen();
+  const savedId = localStorage.getItem('family_call_user');
+  if (savedId) {
+    const saved = CONFIG.users.find(u => u.id === savedId);
+    if (saved) {
+      myUser = saved;
+      setupWebPush(saved.id);
+      if (urlFrom && urlRoom) {
+        showHome();
+        stopPolling();
+        const fromUser = CONFIG.users.find(u => u.id === urlFrom)
+          || { name: urlFrom, emoji: '❓', color: '#aaa' };
+        showIncomingScreen(fromUser, urlRoom, urlVideo === '1');
+        history.replaceState({}, '', '/');
+      } else {
+        showHome();
+      }
+    } else {
+      showScreen('screen-select');
+    }
+  } else {
+    showScreen('screen-select');
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    network_mode: host
+    command: redis-server --bind 127.0.0.1 --port 6379
+
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: unless-stopped
+    network_mode: host
+    command: --config /etc/livekit.yaml
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - redis
+
+  auth-api:
+    build: ./auth-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=5050
+    ports:
+      - "5050:5050"
+    volumes:
+      - ./data/tokens.json:/app/tokens.json
+      - ./data/pushSubscriptions.json:/app/pushSubscriptions.json
+      # Раскомментируй если используешь Firebase FCM:
+      # - ./auth-api/serviceAccountKey.json:/app/serviceAccountKey.json
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - ./static:/srv/static
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

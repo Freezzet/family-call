@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0e0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TestCall">
+<title>TestCall — Звонок с телефона</title>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.5.5/dist/livekit-client.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600&display=swap');
+  :root {
+    --bg: #0e0f14;
+    --surface: #181922;
+    --surface2: #22243a;
+    --accent: #6c7cff;
+    --green: #34d399;
+    --red: #f87171;
+    --text: #f0f0ff;
+    --text2: #8b8fa8;
+    --border: rgba(255,255,255,0.08);
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Onest', sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-x: hidden;
+  }
+
+  /* ---- ROLE SELECT ---- */
+  #screen-role {
+    width: 100%; max-width: 380px;
+    display: flex; flex-direction: column; align-items: center; gap: 32px;
+  }
+  .logo-area { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .logo-icon { font-size: 56px; }
+  .logo-area h1 { font-size: 24px; font-weight: 600; }
+  .logo-area p { font-size: 14px; color: var(--text2); line-height: 1.5; }
+  .role-label { font-size: 12px; color: var(--text2); font-weight: 500; letter-spacing: 0.8px; text-transform: uppercase; align-self: flex-start; }
+  .role-list { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .role-btn {
+    width: 100%; display: flex; align-items: center; gap: 16px;
+    padding: 18px 22px; background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: 'Onest', sans-serif;
+    font-size: 17px; font-weight: 500; cursor: pointer; transition: all 0.18s;
+    -webkit-tap-highlight-color: transparent; text-align: left;
+  }
+  .role-btn:hover, .role-btn:active { background: var(--surface2); border-color: var(--accent); transform: scale(0.985); }
+  .role-emoji { font-size: 32px; width: 48px; text-align: center; flex-shrink: 0; }
+  .role-desc { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* ---- PHONE SCREEN ---- */
+  #screen-phone {
+    width: 100%; max-width: 360px;
+    display: none; flex-direction: column; align-items: center; gap: 32px;
+  }
+  .phone-header { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+  .phone-icon { font-size: 64px; }
+  .phone-header h2 { font-size: 22px; font-weight: 600; }
+  .phone-header p { font-size: 14px; color: var(--text2); line-height: 1.5; }
+  .call-type-row { display: flex; gap: 12px; width: 100%; }
+  .call-type-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 20px 14px; background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: 'Onest', sans-serif;
+    font-size: 15px; font-weight: 500; cursor: pointer; transition: all 0.18s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .call-type-btn:hover, .call-type-btn:active { background: var(--surface2); transform: scale(0.97); }
+  .call-type-btn.audio { border-color: rgba(108,124,255,0.3); }
+  .call-type-btn.audio:hover { border-color: var(--accent); }
+  .call-type-btn.video { border-color: rgba(52,211,153,0.3); }
+  .call-type-btn.video:hover { border-color: var(--green); }
+  .call-type-icon { font-size: 36px; }
+  .back-btn { background: none; border: 1px solid var(--border); color: var(--text2); font-family: 'Onest', sans-serif; font-size: 13px; padding: 8px 18px; border-radius: 20px; cursor: pointer; transition: all 0.15s; }
+  .back-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ---- WEB SCREEN ---- */
+  #screen-web {
+    width: 100%; max-width: 380px;
+    display: none; flex-direction: column; align-items: center; gap: 24px;
+  }
+  .web-status-card {
+    width: 100%; padding: 28px 24px; background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center;
+  }
+  .web-status-icon { font-size: 52px; }
+  .web-status-title { font-size: 20px; font-weight: 600; }
+  .web-status-sub { font-size: 14px; color: var(--text2); line-height: 1.5; }
+  .waiting-anim { display: flex; gap: 6px; align-items: center; justify-content: center; }
+  .waiting-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: bounce 1.4s infinite ease-in-out; }
+  .waiting-dot:nth-child(1) { animation-delay: 0s; }
+  .waiting-dot:nth-child(2) { animation-delay: 0.2s; }
+  .waiting-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,80%,100%{transform:scale(0.6);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+  .share-link-row { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .share-label { font-size: 12px; color: var(--text2); font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; }
+  .share-box {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+  }
+  .share-url { flex: 1; font-size: 12px; color: var(--text2); word-break: break-all; }
+  .copy-btn {
+    background: var(--accent); border: none; color: white; font-family: 'Onest', sans-serif;
+    font-size: 12px; font-weight: 500; padding: 6px 14px; border-radius: 8px; cursor: pointer; flex-shrink: 0; transition: all 0.15s;
+  }
+  .copy-btn:hover { background: #5a6bef; }
+
+  /* ---- CALLING (outgoing) ---- */
+  #screen-calling {
+    width: 100%; max-width: 340px;
+    display: none; flex-direction: column; align-items: center; gap: 28px; text-align: center;
+  }
+  .calling-avatar { font-size: 72px; }
+  .calling-title { font-size: 22px; font-weight: 600; }
+  .calling-sub { font-size: 14px; color: var(--text2); }
+  .calling-dots { display: flex; gap: 6px; justify-content: center; }
+  .calling-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: bounce 1.4s infinite ease-in-out; }
+  .calling-dot:nth-child(1) { animation-delay: 0s; }
+  .calling-dot:nth-child(2) { animation-delay: 0.2s; }
+  .calling-dot:nth-child(3) { animation-delay: 0.4s; }
+  .cancel-call-btn {
+    width: 68px; height: 68px; border-radius: 50%; border: none; background: var(--red);
+    color: white; font-size: 28px; cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent;
+  }
+  .cancel-call-btn:active { transform: scale(0.9); }
+
+  /* ---- INCOMING ---- */
+  #screen-incoming {
+    width: 100%; max-width: 360px;
+    display: none; flex-direction: column; align-items: center; gap: 28px; text-align: center;
+  }
+  .incoming-label { font-size: 13px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; font-weight: 500; }
+  .incoming-avatar {
+    width: 110px; height: 110px; border-radius: 50%; font-size: 50px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(108,124,255,0.12);
+    animation: ring 1.5s ease-in-out infinite;
+  }
+  @keyframes ring { 0%,100%{box-shadow:0 0 0 0 rgba(108,124,255,0.5)}50%{box-shadow:0 0 0 28px rgba(108,124,255,0)} }
+  .incoming-name { font-size: 30px; font-weight: 600; }
+  .incoming-type { font-size: 15px; color: var(--text2); margin-top: -16px; }
+  .incoming-actions { display: flex; gap: 32px; }
+  .inc-btn { display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .inc-circle { width: 72px; height: 72px; border-radius: 50%; border: none; cursor: pointer; font-size: 30px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .inc-circle:active { transform: scale(0.9); }
+  .inc-accept { background: var(--green); color: white; }
+  .inc-decline { background: var(--red); color: white; }
+  .inc-label { font-size: 13px; color: var(--text2); font-weight: 500; }
+
+  /* ---- CALL SCREEN ---- */
+  #screen-call {
+    width: 100%; max-width: 420px;
+    display: none; flex-direction: column; align-items: center; gap: 20px;
+  }
+  .call-header { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .call-avatar { width: 88px; height: 88px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px; background: rgba(108,124,255,0.12); }
+  .call-name { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; }
+  .call-status { font-size: 14px; color: var(--text2); display: flex; align-items: center; gap: 6px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.3} }
+  .call-timer { font-size: 13px; color: var(--text2); font-weight: 500; letter-spacing: 0.5px; }
+  .video-area { width: 100%; border-radius: var(--radius); overflow: hidden; background: var(--surface); display: none; position: relative; }
+  .video-area.active { display: block; }
+  #remote-video { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #0a0a14; }
+  #local-video { position: absolute; bottom: 12px; right: 12px; width: 90px; height: 120px; border-radius: 12px; object-fit: cover; border: 2px solid var(--surface); background: #111; }
+  .no-video-placeholder { aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; color: var(--text2); font-size: 14px; }
+  .call-controls { display: flex; gap: 14px; align-items: center; justify-content: center; }
+  .ctrl-btn { width: 56px; height: 56px; border-radius: 50%; border: none; cursor: pointer; font-size: 22px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; -webkit-tap-highlight-color: transparent; }
+  .ctrl-btn:active { transform: scale(0.9); }
+  .ctrl-mute { background: var(--surface2); color: var(--text); }
+  .ctrl-mute.on { background: rgba(248,113,113,0.2); color: var(--red); }
+  .ctrl-cam { background: var(--surface2); color: var(--text); }
+  .ctrl-cam.on { background: rgba(248,113,113,0.2); color: var(--red); }
+  .ctrl-end { width: 68px; height: 68px; background: var(--red); color: white; font-size: 26px; }
+  .ctrl-end:hover { background: #ef4444; }
+
+  /* ---- SHARED ---- */
+  #toast {
+    position: fixed; top: 20px; left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    font-family: 'Onest', sans-serif; font-size: 14px; padding: 12px 20px; border-radius: 30px;
+    transition: transform 0.3s ease; z-index: 999; white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #connecting-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(14,15,20,0.88); z-index: 100;
+    align-items: center; justify-content: center; flex-direction: column; gap: 16px;
+    font-size: 16px; color: var(--text2);
+  }
+  #connecting-overlay.show { display: flex; }
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+<div id="connecting-overlay"><div class="spinner"></div><span id="connecting-text">Соединение...</span></div>
+
+<!-- SCREEN 1: выбор роли -->
+<div id="screen-role">
+  <div class="logo-area">
+    <div class="logo-icon">📞</div>
+    <h1>TestCall</h1>
+    <p>Тестовый звонок с телефона<br>на веб-браузер через LiveKit</p>
+  </div>
+  <span class="role-label">Ты кто?</span>
+  <div class="role-list">
+    <button class="role-btn" onclick="chooseRole('phone')">
+      <span class="role-emoji">📱</span>
+      <div>
+        <div>Я на телефоне</div>
+        <div class="role-desc">Звоню со смартфона в браузер</div>
+      </div>
+    </button>
+    <button class="role-btn" onclick="chooseRole('web')">
+      <span class="role-emoji">🖥️</span>
+      <div>
+        <div>Я в браузере (веб)</div>
+        <div class="role-desc">Жду звонка от телефона</div>
+      </div>
+    </button>
+  </div>
+</div>
+
+<!-- SCREEN 2: телефон — выбор типа звонка -->
+<div id="screen-phone">
+  <div class="phone-header">
+    <div class="phone-icon">📱</div>
+    <h2>Позвонить в браузер</h2>
+    <p>Выбери тип звонка.<br>Браузер должен быть открыт и ждать.</p>
+  </div>
+  <div class="call-type-row">
+    <button class="call-type-btn audio" onclick="startCall(false)">
+      <span class="call-type-icon">🎙️</span>
+      <span>Аудио</span>
+    </button>
+    <button class="call-type-btn video" onclick="startCall(true)">
+      <span class="call-type-icon">📹</span>
+      <span>Видео</span>
+    </button>
+  </div>
+  <button class="back-btn" onclick="goBack()">← Назад</button>
+</div>
+
+<!-- SCREEN 3: веб — ожидание звонка -->
+<div id="screen-web">
+  <div class="web-status-card">
+    <div class="web-status-icon">🖥️</div>
+    <div class="web-status-title">Ожидание звонка</div>
+    <div class="web-status-sub">Страница открыта и ждёт входящего звонка с телефона</div>
+    <div class="waiting-anim">
+      <div class="waiting-dot"></div>
+      <div class="waiting-dot"></div>
+      <div class="waiting-dot"></div>
+    </div>
+  </div>
+  <div class="share-link-row">
+    <span class="share-label">Ссылка для телефона</span>
+    <div class="share-box">
+      <span class="share-url" id="share-url-text"></span>
+      <button class="copy-btn" onclick="copyLink()">Скопировать</button>
+    </div>
+  </div>
+  <button class="back-btn" onclick="goBack()">← Назад</button>
+</div>
+
+<!-- SCREEN 4: исходящий — ожидание ответа -->
+<div id="screen-calling">
+  <div class="calling-avatar">🖥️</div>
+  <div class="calling-title">Звоним в браузер...</div>
+  <div class="calling-sub">Ждём ответа</div>
+  <div class="calling-dots">
+    <div class="calling-dot"></div>
+    <div class="calling-dot"></div>
+    <div class="calling-dot"></div>
+  </div>
+  <button class="cancel-call-btn" onclick="cancelCall()">📵</button>
+</div>
+
+<!-- SCREEN 5: входящий звонок -->
+<div id="screen-incoming">
+  <span class="incoming-label">Входящий звонок</span>
+  <div class="incoming-avatar">📱</div>
+  <div class="incoming-name">Телефон</div>
+  <div class="incoming-type" id="inc-type"></div>
+  <div class="incoming-actions">
+    <div class="inc-btn" onclick="acceptCall()">
+      <button class="inc-circle inc-accept">📞</button>
+      <span class="inc-label">Принять</span>
+    </div>
+    <div class="inc-btn" onclick="declineCall()">
+      <button class="inc-circle inc-decline">📵</button>
+      <span class="inc-label">Отклонить</span>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 6: активный звонок -->
+<div id="screen-call">
+  <div class="call-header">
+    <div class="call-avatar" id="call-avatar"></div>
+    <div class="call-name" id="call-name-display"></div>
+    <div class="call-status"><div class="status-dot"></div><span id="call-status-text">Соединение...</span></div>
+    <div class="call-timer" id="call-timer" style="display:none">00:00</div>
+  </div>
+  <div class="video-area" id="video-area">
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="local-video" autoplay playsinline muted></video>
+    <div class="no-video-placeholder" id="no-video-msg">Ожидание видео...</div>
+  </div>
+  <div class="call-controls">
+    <button class="ctrl-btn ctrl-mute" id="btn-mute" onclick="toggleMute()">🎤</button>
+    <button class="ctrl-btn ctrl-cam" id="btn-cam" onclick="toggleCam()" style="display:none">📷</button>
+    <button class="ctrl-btn ctrl-end" onclick="endCall()">📵</button>
+  </div>
+</div>
+
+<script>
+const CONFIG = {
+  authApiUrl: 'https://api.techdao.co.uk',
+  livekitUrl: 'wss://live.techdao.co.uk',
+  phoneId:    'phone',
+  webId:      'web',
+  pollInterval: 2500,
+};
+
+let myRole = null;
+let currentRoom = null;
+let timerInterval = null, timerSec = 0;
+let muteMic = false, muteVideo = false;
+let pollTimer = null;
+let pendingIncoming = null;
+
+// ---- Role ----
+function chooseRole(role) {
+  myRole = role;
+  localStorage.setItem('testcall_role', role);
+  if (role === 'phone') {
+    showScreen('screen-phone');
+  } else {
+    openWebScreen();
+  }
+}
+
+function goBack() {
+  stopPolling();
+  myRole = null;
+  localStorage.removeItem('testcall_role');
+  showScreen('screen-role');
+}
+
+function openWebScreen() {
+  document.getElementById('share-url-text').textContent = window.location.href;
+  showScreen('screen-web');
+  startPolling();
+}
+
+function copyLink() {
+  navigator.clipboard.writeText(window.location.href)
+    .then(() => toast('Ссылка скопирована'))
+    .catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = window.location.href;
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      toast('Ссылка скопирована');
+    });
+}
+
+// ---- Outgoing (phone → web) ----
+async function startCall(withVideo) {
+  const roomName = 'test_' + Date.now();
+  showScreen('screen-calling');
+  try {
+    // Notify the web side first
+    await fetch(`${CONFIG.authApiUrl}/notify-call?from=${CONFIG.phoneId}&to=${CONFIG.webId}&room=${roomName}&video=${withVideo ? '1' : '0'}`);
+    // Get token and join room
+    const token = await getToken(roomName, CONFIG.phoneId);
+    await joinRoom(roomName, token, withVideo);
+    showCallScreen('🖥️', 'Браузер', withVideo);
+  } catch(e) {
+    showScreen('screen-phone');
+    toast('Ошибка: ' + e.message);
+  }
+}
+
+async function cancelCall() {
+  if (currentRoom) { await currentRoom.disconnect(); currentRoom = null; }
+  showScreen('screen-phone');
+}
+
+// ---- Polling (web side) ----
+function startPolling() {
+  pollTimer = setInterval(checkIncoming, CONFIG.pollInterval);
+}
+function stopPolling() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+async function checkIncoming() {
+  try {
+    const res = await fetch(`${CONFIG.authApiUrl}/check-incoming?userId=${CONFIG.webId}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.from && data.room) {
+      stopPolling();
+      pendingIncoming = { from: data.from, room: data.room, withVideo: data.video === '1' };
+      document.getElementById('inc-type').textContent = data.video === '1' ? '📹 Видеозвонок' : '🎙️ Аудиозвонок';
+      showScreen('screen-incoming');
+      try { const ctx = new AudioContext(); playRingtone(ctx); } catch(_) {}
+    }
+  } catch(_) {}
+}
+
+function playRingtone(ctx) {
+  let t = ctx.currentTime;
+  for (let i = 0; i < 3; i++) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.3, t + i * 1.2);
+    g.gain.exponentialRampToValueAtTime(0.001, t + i * 1.2 + 0.4);
+    o.start(t + i * 1.2); o.stop(t + i * 1.2 + 0.4);
+  }
+}
+
+async function acceptCall() {
+  if (!pendingIncoming) return;
+  const { from, room, withVideo } = pendingIncoming;
+  pendingIncoming = null;
+  showConnecting('Подключение...');
+  try {
+    const token = await getToken(room, CONFIG.webId);
+    await joinRoom(room, token, withVideo);
+    hideConnecting();
+    showCallScreen('📱', 'Телефон', withVideo);
+  } catch(e) {
+    hideConnecting();
+    toast('Ошибка: ' + e.message);
+    openWebScreen();
+  }
+}
+
+function declineCall() {
+  pendingIncoming = null;
+  openWebScreen();
+}
+
+// ---- LiveKit ----
+async function getToken(room, identity) {
+  const res = await fetch(`${CONFIG.authApiUrl}/getToken?room=${room}&identity=${identity}`);
+  if (!res.ok) throw new Error('Не удалось получить токен');
+  const data = await res.json();
+  return data.token;
+}
+
+async function joinRoom(roomName, token, withVideo) {
+  if (currentRoom) { await currentRoom.disconnect(); currentRoom = null; }
+  const room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
+
+  room.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+    if (track.kind === 'video') {
+      const rv = document.getElementById('remote-video');
+      track.attach(rv);
+      document.getElementById('no-video-msg').style.display = 'none';
+      rv.style.display = 'block';
+    }
+    if (track.kind === 'audio') {
+      const el = track.attach(); el.style.display = 'none'; document.body.appendChild(el);
+    }
+    updateCallStatus('Соединено');
+    startTimer();
+  });
+  room.on(LivekitClient.RoomEvent.ParticipantConnected, () => updateCallStatus('Собеседник подключился'));
+  room.on(LivekitClient.RoomEvent.ParticipantDisconnected, () => { toast('Собеседник отключился'); endCall(); });
+  room.on(LivekitClient.RoomEvent.Disconnected, () => endCall());
+
+  await room.connect(CONFIG.livekitUrl, token);
+  await room.localParticipant.setMicrophoneEnabled(true);
+  await room.localParticipant.setCameraEnabled(withVideo);
+
+  if (withVideo) {
+    room.localParticipant.videoTrackPublications.forEach(pub => {
+      if (pub.track) pub.track.attach(document.getElementById('local-video'));
+    });
+  }
+  currentRoom = room;
+}
+
+// ---- Call screen ----
+function showCallScreen(emoji, name, withVideo) {
+  document.getElementById('call-avatar').textContent = emoji;
+  document.getElementById('call-name-display').textContent = name;
+  document.getElementById('btn-cam').style.display = withVideo ? 'flex' : 'none';
+  const va = document.getElementById('video-area');
+  withVideo ? va.classList.add('active') : va.classList.remove('active');
+  document.getElementById('remote-video').style.display = 'none';
+  document.getElementById('no-video-msg').style.display = 'flex';
+  updateCallStatus('Соединение...');
+  showScreen('screen-call');
+}
+
+function updateCallStatus(txt) { document.getElementById('call-status-text').textContent = txt; }
+
+function startTimer() {
+  if (timerInterval) return;
+  timerSec = 0;
+  const el = document.getElementById('call-timer');
+  el.style.display = 'block';
+  timerInterval = setInterval(() => {
+    timerSec++;
+    const m = String(Math.floor(timerSec / 60)).padStart(2, '0');
+    const s = String(timerSec % 60).padStart(2, '0');
+    el.textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+async function toggleMute() {
+  if (!currentRoom) return;
+  muteMic = !muteMic;
+  await currentRoom.localParticipant.setMicrophoneEnabled(!muteMic);
+  const btn = document.getElementById('btn-mute');
+  btn.textContent = muteMic ? '🔇' : '🎤';
+  btn.classList.toggle('on', muteMic);
+}
+
+async function toggleCam() {
+  if (!currentRoom) return;
+  muteVideo = !muteVideo;
+  await currentRoom.localParticipant.setCameraEnabled(!muteVideo);
+  const btn = document.getElementById('btn-cam');
+  btn.textContent = muteVideo ? '🚫' : '📷';
+  btn.classList.toggle('on', muteVideo);
+  document.getElementById('local-video').style.opacity = muteVideo ? '0' : '1';
+}
+
+async function endCall() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  if (currentRoom) { await currentRoom.disconnect(); currentRoom = null; }
+  document.querySelectorAll('audio').forEach(el => el.remove());
+  muteMic = false; muteVideo = false;
+  document.getElementById('call-timer').style.display = 'none';
+  document.getElementById('call-timer').textContent = '00:00';
+  if (myRole === 'phone') {
+    showScreen('screen-phone');
+  } else {
+    openWebScreen();
+  }
+}
+
+// ---- Screens ----
+const ALL_SCREENS = ['screen-role','screen-phone','screen-web','screen-calling','screen-incoming','screen-call'];
+
+function showScreen(id) {
+  ALL_SCREENS.forEach(s => { document.getElementById(s).style.display = 'none'; });
+  document.getElementById(id).style.display = 'flex';
+}
+
+function showConnecting(msg) {
+  document.getElementById('connecting-text').textContent = msg || 'Соединение...';
+  document.getElementById('connecting-overlay').classList.add('show');
+}
+function hideConnecting() { document.getElementById('connecting-overlay').classList.remove('show'); }
+
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ---- Init ----
+const savedRole = localStorage.getItem('testcall_role');
+if (savedRole === 'phone') { myRole = 'phone'; showScreen('screen-phone'); }
+else if (savedRole === 'web') { myRole = 'web'; openWebScreen(); }
+else { showScreen('screen-role'); }
+</script>
+</body>
+</html>
