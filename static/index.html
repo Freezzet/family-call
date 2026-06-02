@@ -220,6 +220,26 @@
   .spinner { width:36px; height:36px; border:2.5px solid var(--border2); border-top-color:var(--accent); border-radius:50%; animation:spin 0.75s linear infinite; }
   @keyframes spin { to{transform:rotate(360deg)} }
 
+  /* ── AUTO-HIDE CONTROLS ── */
+  #screen-call .call-header,
+  #screen-call .call-controls {
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+  }
+  #screen-call.has-video.controls-hidden .call-header,
+  #screen-call.has-video.controls-hidden .call-controls {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  @media (pointer: coarse) {
+    #screen-call.has-video #local-video {
+      transition: bottom 0.4s ease;
+    }
+    #screen-call.has-video.controls-hidden #local-video {
+      bottom: 16px;
+    }
+  }
+
   /* ── PWA HINT ── */
   .pwa-hint { display:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--surface3); border:1px solid var(--border2); color:var(--text); font-size:13px; padding:14px 20px; border-radius:18px; text-align:center; max-width:300px; line-height:1.5; z-index:200; box-shadow:0 8px 32px rgba(0,0,0,0.5); }
   .pwa-hint.show { display:block; }
@@ -549,6 +569,7 @@ async function setupWebPush(userId) {
 }
 
 // ---- App state ----
+const supportsScreenShare = !!(navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function');
 let myUser = null, currentRoom = null, callState = null;
 let timerInterval = null, timerSec = 0;
 let muteMic = false, muteVideo = false, pollTimer = null;
@@ -559,6 +580,7 @@ let remoteVideoAttached = false;
 let declineCheckTimer = null, callTimeoutTimer = null, cancelCheckTimer = null;
 let callEndInProgress = false;
 let callWasConnected = false;
+let controlsHideTimer = null;
 let heartbeatTimer = null;
 let dialToneCtx = null, dialToneInterval = null;
 let ringtoneCtx = null;
@@ -1091,7 +1113,7 @@ function showCallScreen(user, withVideo, isAnswered) {
   document.getElementById('call-avatar').style.color = user.color;
   document.getElementById('call-name-display').textContent = user.name;
   document.getElementById('btn-cam').style.display = withVideo ? 'flex' : 'none';
-  document.getElementById('btn-screen').style.display = 'flex';
+  document.getElementById('btn-screen').style.display = supportsScreenShare ? 'flex' : 'none';
   const va = document.getElementById('video-area');
   withVideo ? va.classList.add('active') : va.classList.remove('active');
   document.getElementById('screen-call').classList.toggle('has-video', withVideo);
@@ -1099,6 +1121,25 @@ function showCallScreen(user, withVideo, isAnswered) {
   updateCallStatus(isAnswered ? 'Соединено' : 'Вызов...');
   showScreen('screen-call');
   if (isAnswered) startTimer();
+  if (withVideo) scheduleHideControls();
+}
+
+function showCallControls() {
+  const sc = document.getElementById('screen-call');
+  sc.classList.remove('controls-hidden');
+  scheduleHideControls();
+}
+
+function scheduleHideControls() {
+  if (controlsHideTimer) clearTimeout(controlsHideTimer);
+  controlsHideTimer = setTimeout(() => {
+    const sc = document.getElementById('screen-call');
+    if (sc.classList.contains('has-video')) sc.classList.add('controls-hidden');
+  }, 3500);
+}
+
+function clearControlsTimer() {
+  if (controlsHideTimer) { clearTimeout(controlsHideTimer); controlsHideTimer = null; }
 }
 
 function updateCallStatus(txt) { document.getElementById('call-status-text').textContent = txt; }
@@ -1237,7 +1278,9 @@ async function endCall() {
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   if (room) { await room.disconnect(); }
   document.querySelectorAll('audio').forEach(el => el.remove());
-  document.getElementById('screen-call').classList.remove('has-video');
+  clearControlsTimer();
+  const sc = document.getElementById('screen-call');
+  sc.classList.remove('has-video', 'controls-hidden');
   muteMic = false; muteVideo = false; remoteVideoAttached = false;
   document.getElementById('remote-video').style.objectFit = 'cover';
   const va = document.getElementById('video-area');
@@ -1286,6 +1329,23 @@ document.addEventListener('visibilitychange', () => {
     if (myUser && !currentRoom && !pendingIncoming) checkIncoming();
   }
 });
+
+// ---- Auto-hide controls on video call ----
+(function() {
+  const sc = document.getElementById('screen-call');
+  // tap / click — показываем управление
+  sc.addEventListener('click', () => {
+    if (sc.classList.contains('has-video')) showCallControls();
+  });
+  // mousemove на десктопе — тоже показываем
+  let mmTimer = null;
+  sc.addEventListener('mousemove', () => {
+    if (!sc.classList.contains('has-video')) return;
+    if (mmTimer) return; // троттл 300ms
+    showCallControls();
+    mmTimer = setTimeout(() => { mmTimer = null; }, 300);
+  });
+})();
 
 // ---- Config loader ----
 async function loadConfig() {
