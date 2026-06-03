@@ -140,6 +140,9 @@
   .ctrl-screen.on { background: rgba(84,104,255,0.2); color: var(--accent); }
   .ctrl-end { width:62px; height:62px; background:var(--red); color:#fff; box-shadow:0 4px 20px var(--red-glow); }
   .ctrl-end:hover { background:#dc2626; box-shadow:0 6px 28px var(--red-glow); }
+  .ctrl-flip { background:var(--surface3); color:var(--text); }
+  .ctrl-flip.spinning svg { animation:flip-spin 0.5s ease; }
+  @keyframes flip-spin { 0%{transform:rotate(0)} 100%{transform:rotate(180deg)} }
 
   /* ── VIDEO CALL: phone (touch) — fullscreen ── */
   @media (pointer: coarse) {
@@ -309,6 +312,13 @@
       <svg class="ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
       <!-- cam-off -->
       <svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><line x1="2" y1="2" x2="22" y2="22"/><path d="M16 16H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m4 0h2a2 2 0 0 1 2 2v1"/><path d="M16 11l7-4v10"/></svg>
+    </button>
+    <button class="ctrl-btn ctrl-flip" id="btn-flip" onclick="flipCamera()" style="display:none" title="Переключить камеру">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="23 4 23 10 17 10"/>
+        <polyline points="1 20 1 14 7 14"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
     </button>
     <button class="ctrl-btn ctrl-screen" id="btn-screen" onclick="toggleScreenShare()" style="display:none" title="Экран">
       <!-- screen-on -->
@@ -581,6 +591,7 @@ let declineCheckTimer = null, callTimeoutTimer = null, cancelCheckTimer = null;
 let callEndInProgress = false;
 let callWasConnected = false;
 let controlsHideTimer = null;
+let currentFacingMode = 'user';
 let heartbeatTimer = null;
 let dialToneCtx = null, dialToneInterval = null;
 let ringtoneCtx = null;
@@ -780,13 +791,14 @@ function renderMissedCalls(calls) {
 }
 
 function formatTimeAgo(ts) {
-  const diff = Date.now() - ts;
-  const min = Math.floor(diff / 60000);
-  if (min < 1) return 'только что';
-  if (min < 60) return `${min} мин назад`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${h} ч назад`;
-  return `${Math.floor(h / 24)} д назад`;
+  const date = new Date(ts);
+  const now = new Date();
+  const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === now.toDateString()) return timeStr;
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return 'вчера, ' + timeStr;
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + ', ' + timeStr;
 }
 
 async function fetchContactsStatus() {
@@ -1113,6 +1125,7 @@ function showCallScreen(user, withVideo, isAnswered) {
   document.getElementById('call-avatar').style.color = user.color;
   document.getElementById('call-name-display').textContent = user.name;
   document.getElementById('btn-cam').style.display = withVideo ? 'flex' : 'none';
+  document.getElementById('btn-flip').style.display = withVideo ? 'flex' : 'none';
   document.getElementById('btn-screen').style.display = supportsScreenShare ? 'flex' : 'none';
   const va = document.getElementById('video-area');
   withVideo ? va.classList.add('active') : va.classList.remove('active');
@@ -1176,6 +1189,39 @@ async function toggleCam() {
   btn.querySelector('.ic-on').style.display = muteVideo ? 'none' : '';
   btn.querySelector('.ic-off').style.display = muteVideo ? '' : 'none';
   document.getElementById('local-video').style.opacity = muteVideo ? '0' : '1';
+}
+
+async function flipCamera() {
+  if (!currentRoom || muteVideo) return;
+  const btn = document.getElementById('btn-flip');
+  btn.classList.add('spinning');
+  setTimeout(() => btn.classList.remove('spinning'), 520);
+  const nextFacing = currentFacingMode === 'user' ? 'environment' : 'user';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { exact: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    const newTrack = stream.getVideoTracks()[0];
+    let camPub = null;
+    currentRoom.localParticipant.videoTrackPublications.forEach(pub => {
+      if (pub.source === LivekitClient.Track.Source.Camera) camPub = pub;
+    });
+    if (camPub && camPub.track) {
+      await camPub.track.replaceTrack(newTrack);
+      document.getElementById('local-video').srcObject = new MediaStream([newTrack]);
+      currentFacingMode = nextFacing;
+    } else {
+      newTrack.stop();
+      toast('Камера не активна');
+    }
+  } catch(e) {
+    if (e.name === 'OverconstrainedError' || e.name === 'NotFoundError') {
+      toast('Вторая камера не найдена');
+    } else {
+      toast('Не удалось переключить камеру');
+      console.error('flipCamera:', e);
+    }
+  }
 }
 
 async function toggleScreenShare() {
@@ -1281,7 +1327,8 @@ async function endCall() {
   clearControlsTimer();
   const sc = document.getElementById('screen-call');
   sc.classList.remove('has-video', 'controls-hidden');
-  muteMic = false; muteVideo = false; remoteVideoAttached = false;
+  muteMic = false; muteVideo = false; remoteVideoAttached = false; currentFacingMode = 'user';
+  document.getElementById('btn-flip').style.display = 'none';
   document.getElementById('remote-video').style.objectFit = 'cover';
   const va = document.getElementById('video-area');
   va.style.aspectRatio = '';
