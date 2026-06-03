@@ -125,7 +125,13 @@
   .video-area { width:100%; border-radius:var(--radius); overflow:hidden; background:var(--surface2); display:none; position:relative; }
   .video-area.active { display:block; }
   #remote-video { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#000; }
-  #local-video { position:absolute; bottom:12px; right:12px; width:88px; height:124px; border-radius:12px; object-fit:cover; border:2px solid rgba(255,255,255,0.15); background:#111; box-shadow:0 4px 16px rgba(0,0,0,0.6); }
+  #local-video { position:absolute; bottom:12px; right:12px; width:88px; height:124px; border-radius:12px; object-fit:cover; border:2px solid rgba(255,255,255,0.15); background:#111; box-shadow:0 4px 16px rgba(0,0,0,0.6); pointer-events:none; }
+  #local-video::-webkit-media-controls,
+  #local-video::-webkit-media-controls-enclosure,
+  #local-video::-webkit-media-controls-panel,
+  #local-video::-webkit-media-controls-play-button,
+  #local-video::-webkit-media-controls-overlay-play-button,
+  #local-video::-webkit-media-controls-start-playback-button { display:none !important; opacity:0 !important; }
   .no-video-placeholder { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--text2); font-size:14px; pointer-events:none; }
 
   /* Call controls — frosted glass bar */
@@ -297,7 +303,7 @@
   </div>
   <div class="video-area" id="video-area">
     <video id="remote-video" autoplay playsinline></video>
-    <video id="local-video" autoplay playsinline muted></video>
+    <video id="local-video" autoplay playsinline muted disablepictureinpicture disableremoteplayback x-webkit-airplay="deny"></video>
     <div class="no-video-placeholder" id="no-video-msg">Ожидание видео...</div>
   </div>
   <div class="call-controls">
@@ -592,6 +598,7 @@ let callEndInProgress = false;
 let callWasConnected = false;
 let controlsHideTimer = null;
 let currentFacingMode = 'user';
+let currentCameraTrack = null;
 let heartbeatTimer = null;
 let dialToneCtx = null, dialToneInterval = null;
 let ringtoneCtx = null;
@@ -1012,6 +1019,8 @@ async function joinRoom(roomName, token, withVideo) {
   // adaptiveStream:false — иначе LiveKit не подписывается на трек если video element скрыт
   const room = new LivekitClient.Room({ adaptiveStream: false, dynacast: true });
   room.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+    stopDeclinePolling();
+    callWasConnected = true;
     if (track.kind === 'video') {
       if (track.source === LivekitClient.Track.Source.ScreenShare) {
         // Это трек экрана собеседника — показываем в основном видео
@@ -1057,6 +1066,9 @@ async function joinRoom(roomName, token, withVideo) {
   room.on(LivekitClient.RoomEvent.LocalTrackPublished, (pub) => {
     if (pub.kind === 'video' && pub.track) {
       pub.track.attach(document.getElementById('local-video'));
+      if (pub.source === LivekitClient.Track.Source.Camera && pub.track.mediaStreamTrack) {
+        currentCameraTrack = pub.track.mediaStreamTrack;
+      }
     }
   });
   await room.connect(CONFIG.livekitUrl, token);
@@ -1173,7 +1185,10 @@ function startTimer() {
 async function toggleMute() {
   if (!currentRoom) return;
   muteMic = !muteMic;
-  await currentRoom.localParticipant.setMicrophoneEnabled(!muteMic);
+  const pub = currentRoom.localParticipant.getTrackPublication(LivekitClient.Track.Source.Microphone);
+  if (pub && pub.track && pub.track.mediaStreamTrack) {
+    pub.track.mediaStreamTrack.enabled = !muteMic;
+  }
   const btn = document.getElementById('btn-mute');
   btn.classList.toggle('on', muteMic);
   btn.querySelector('.ic-on').style.display = muteMic ? 'none' : '';
@@ -1183,7 +1198,10 @@ async function toggleMute() {
 async function toggleCam() {
   if (!currentRoom) return;
   muteVideo = !muteVideo;
-  await currentRoom.localParticipant.setCameraEnabled(!muteVideo);
+  const pub = currentRoom.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera);
+  if (pub && pub.track && pub.track.mediaStreamTrack) {
+    pub.track.mediaStreamTrack.enabled = !muteVideo;
+  }
   const btn = document.getElementById('btn-cam');
   btn.classList.toggle('on', muteVideo);
   btn.querySelector('.ic-on').style.display = muteVideo ? 'none' : '';
@@ -1198,21 +1216,15 @@ async function flipCamera() {
   setTimeout(() => btn.classList.remove('spinning'), 520);
   const nextFacing = currentFacingMode === 'user' ? 'environment' : 'user';
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { exact: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 } }
-    });
-    const newTrack = stream.getVideoTracks()[0];
-    let camPub = null;
-    currentRoom.localParticipant.videoTrackPublications.forEach(pub => {
-      if (pub.source === LivekitClient.Track.Source.Camera) camPub = pub;
-    });
-    if (camPub && camPub.track) {
-      await camPub.track.replaceTrack(newTrack);
-      document.getElementById('local-video').srcObject = new MediaStream([newTrack]);
-      currentFacingMode = nextFacing;
-    } else {
-      newTrack.stop();
-      toast('Камера не активна');
+    const pub = currentRoom.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera);
+    if (!pub || !pub.track) { toast('Камера не активна'); return; }
+    await pub.track.restartTrack({ facingMode: nextFacing });
+    currentFacingMode = nextFacing;
+    currentCameraTrack = pub.track.mediaStreamTrack;
+    const lv = document.getElementById('local-video');
+    if (pub.track.mediaStreamTrack) {
+      lv.srcObject = new MediaStream([pub.track.mediaStreamTrack]);
+      lv.play().catch(() => {});
     }
   } catch(e) {
     if (e.name === 'OverconstrainedError' || e.name === 'NotFoundError') {
@@ -1328,6 +1340,15 @@ async function endCall() {
   const sc = document.getElementById('screen-call');
   sc.classList.remove('has-video', 'controls-hidden');
   muteMic = false; muteVideo = false; remoteVideoAttached = false; currentFacingMode = 'user';
+  currentCameraTrack = null;
+  const btnMute = document.getElementById('btn-mute');
+  btnMute.classList.remove('on');
+  btnMute.querySelector('.ic-on').style.display = '';
+  btnMute.querySelector('.ic-off').style.display = 'none';
+  const btnCam = document.getElementById('btn-cam');
+  btnCam.classList.remove('on');
+  btnCam.querySelector('.ic-on').style.display = '';
+  btnCam.querySelector('.ic-off').style.display = 'none';
   document.getElementById('btn-flip').style.display = 'none';
   document.getElementById('remote-video').style.objectFit = 'cover';
   const va = document.getElementById('video-area');
@@ -1420,6 +1441,10 @@ async function loadConfig() {
 
 // ---- Init ----
 setupPWA();
+
+document.getElementById('local-video').addEventListener('pause', function() {
+  this.play().catch(() => {});
+});
 
 // Check URL params (set by SW when user taps push notification)
 const urlParams = new URLSearchParams(window.location.search);
